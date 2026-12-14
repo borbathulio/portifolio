@@ -5,6 +5,25 @@ export default function Contact() {
   const ref = useRef<HTMLDivElement>(null)
   const [formState, setFormState] = useState({ name: '', email: '', message: '' })
   const [sent, setSent] = useState(false)
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setStatus('loading')
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formState),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      setFormState({ name: '', email: '', message: '' })
+      setStatus('idle')
+      setSent(true)
+    } catch {
+      setStatus('error')
+    }
+  }
 
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => {
@@ -75,7 +94,7 @@ export default function Contact() {
                 <button onClick={() => setSent(false)} className="btn-outline text-xs" style={{ marginTop:'8px', alignSelf:'flex-start' }}>Enviar outra</button>
               </div>
             ) : (
-              <form onSubmit={(e) => { e.preventDefault(); setSent(true) }} style={{ display:'flex', flexDirection:'column', gap:'20px' }}>
+              <form onSubmit={handleSubmit} style={{ display:'flex', flexDirection:'column', gap:'20px' }}>
                 {[{ id:'name', label:'Nome', type:'text', placeholder:'Seu nome completo' }, { id:'email', label:'Email', type:'email', placeholder:'seu@email.com' }].map((field) => (
                   <div key={field.id}>
                     <label style={{ display:'block', fontFamily:'var(--font-mono)', fontSize:'10px', letterSpacing:'0.1em', textTransform:'uppercase', color:'var(--text-dim)', marginBottom:'8px' }}>{field.label}</label>
@@ -90,9 +109,15 @@ export default function Contact() {
                     onChange={(e) => setFormState({ ...formState, message: e.target.value })} required
                     style={{ width:'100%', background:'var(--card)', border:'1px solid var(--border)', borderRadius:'2px', color:'var(--text)', fontSize:'14px', fontWeight:300, padding:'10px 14px', outline:'none', resize:'none', fontFamily:'var(--font-body)' }} />
                 </div>
-                <button type="submit" className="btn-primary" style={{ justifyContent:'center', marginTop:'4px' }}>
-                  Enviar mensagem →
+                <button type="submit" className="btn-primary" disabled={status === 'loading'} aria-busy={status === 'loading'}
+                  style={{ justifyContent:'center', marginTop:'4px', opacity: status === 'loading' ? 0.6 : 1 }}>
+                  {status === 'loading' ? 'Enviando...' : 'Enviar mensagem →'}
                 </button>
+                {status === 'error' && (
+                  <p role="alert" style={{ color:'#f87171', fontSize:'13px', fontFamily:'var(--font-mono)' }}>
+                    Não foi possível enviar. Tente novamente ou fale comigo por email.
+                  </p>
+                )}
               </form>
             )}
           </div>
